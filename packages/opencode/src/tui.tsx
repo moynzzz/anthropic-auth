@@ -52,18 +52,20 @@ const ID = 'cortexkit.anthropic-auth'
 // Plugin version for the header (mirrors the Magic Context / AFT convention).
 // Read at runtime from package.json relative to this module — NOT a TS JSON
 // import, which would break the declaration build (package.json is outside
-// rootDir). tui.tsx ships as source (package.json exports["./tui"] →
-// "./src/tui.tsx") and is never compiled into a deeper dist tree, so `..` from
-// src/ is always the package root. Empty string on any failure → header shows
-// the badge with no version.
+// rootDir). This module loads either as raw source (src/tui.tsx, package root
+// is `..`) or as the precompiled copy (src/tui-compiled/tui.tsx, package root
+// is `../..`), so probe both. Empty string on any failure → header shows the
+// badge with no version.
 const PLUGIN_VERSION: string = (() => {
-  try {
-    const here = dirname(fileURLToPath(import.meta.url))
-    const raw = readFileSync(join(here, '..', 'package.json'), 'utf8')
-    return (JSON.parse(raw) as { version?: string }).version ?? ''
-  } catch {
-    return ''
+  const here = dirname(fileURLToPath(import.meta.url))
+  for (const root of ['..', join('..', '..')]) {
+    try {
+      const raw = readFileSync(join(here, root, 'package.json'), 'utf8')
+      const version = (JSON.parse(raw) as { version?: string }).version
+      if (version) return version
+    } catch {}
   }
+  return ''
 })()
 
 // biome-ignore lint/suspicious/noExplicitAny: opentui border prop not typed in plugin tui surface
